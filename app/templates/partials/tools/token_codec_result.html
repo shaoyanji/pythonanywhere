@@ -1,0 +1,98 @@
+{% if not result.ok %}
+  <div class="alert alert-error">
+    <p class="eyebrow">Inspection error</p>
+    <ul>
+      {% for field, message in result.errors.items() %}
+        <li><strong>{{ field }}:</strong> {{ message }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+{% elif result.mode == 'jwt' %}
+  <div class="metric-grid">
+    <div class="metric-card metric-card--accent">
+      <p class="eyebrow">Algorithm</p>
+      <p class="metric-value metric-value--sm">{{ result.alg }}</p>
+      <p class="metric-sub">Type: {{ result.typ }}</p>
+    </div>
+    <div class="metric-card">
+      <p class="eyebrow">Signature</p>
+      <p class="metric-value metric-value--sm">{% if result.has_signature %}Present{% else %}Unsigned{% endif %}</p>
+      <p class="metric-sub">Not cryptographically verified</p>
+    </div>
+    <div class="metric-card">
+      <p class="eyebrow">Expires (exp)</p>
+      <p class="metric-value metric-value--mono">
+        {% if result.exp %}{{ result.exp.iso }}{% else %}Not set{% endif %}
+      </p>
+      <p class="metric-sub">
+        {% if result.exp %}
+          {% if result.exp.is_past %}Expired{% else %}Active{% endif %}
+        {% else %}
+          No exp claim
+        {% endif %}
+      </p>
+    </div>
+    <div class="metric-card">
+      <p class="eyebrow">Issued (iat)</p>
+      <p class="metric-value metric-value--mono">
+        {% if result.iat %}{{ result.iat.iso }}{% else %}Not set{% endif %}
+      </p>
+      <p class="metric-sub">
+        {% if result.nbf %}nbf: {{ result.nbf.iso }}{% else %}No nbf claim{% endif %}
+      </p>
+    </div>
+  </div>
+
+  <div class="split-grid">
+    <div class="card stack">
+      <div class="section-head">
+        <p class="eyebrow">Header JSON</p>
+        <button type="button" class="btn-secondary" data-copy-target="jwt-header-json">Copy</button>
+      </div>
+      <pre id="jwt-header-json">{{ result.header_json }}</pre>
+    </div>
+    <div class="card stack">
+      <div class="section-head">
+        <p class="eyebrow">Payload Claims</p>
+        <button type="button" class="btn-secondary" data-copy-target="jwt-claims-json">Copy</button>
+      </div>
+      <pre id="jwt-claims-json">{{ result.claims_json }}</pre>
+    </div>
+  </div>
+{% elif result.mode == 'hash' %}
+  <div class="card stack">
+    <div class="section-head">
+      <p class="eyebrow">Digests</p>
+      <span class="metric-sub">{{ result.char_length }} chars &middot; {{ result.byte_length }} UTF-8 bytes</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Algorithm</th>
+            <th>Hex Digest</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for algo, digest in result.digests.items() %}
+            <tr>
+              <td><strong>{{ algo }}</strong></td>
+              <td><code id="digest-{{ loop.index }}">{{ digest }}</code></td>
+              <td><button type="button" class="btn-secondary" data-copy-target="digest-{{ loop.index }}">Copy</button></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% else %}
+  <div class="card stack">
+    <div class="section-head">
+      <p class="eyebrow">Converted Output ({{ result.mode | replace('_', ' ') }})</p>
+      <button type="button" class="btn-secondary" data-copy-target="codec-output">Copy</button>
+    </div>
+    <p class="metric-sub">{{ result.input_bytes }} bytes in &rarr; {{ result.output_bytes }} bytes out</p>
+    <pre id="codec-output">{{ result.output }}</pre>
+  </div>
+{% endif %}

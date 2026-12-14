@@ -1,0 +1,64 @@
+{% if not result.ok %}
+  <div class="alert alert-error">
+    <p class="eyebrow">Cron syntax error</p>
+    <ul>
+      {% for field, message in result.errors.items() %}
+        <li><strong>{{ field }}:</strong> {{ message }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+{% else %}
+  <div class="card stack">
+    <div class="section-head">
+      <p class="eyebrow">Schedule summary</p>
+      <code>{{ result.normalized }}</code>
+    </div>
+    <p class="lede">{{ result.human_summary }}</p>
+    <div class="field-strip">
+      {% for field in result.fields %}
+        <div class="field-box">
+          <span class="eyebrow">{{ field.name }}</span>
+          <strong><code>{{ field.raw }}</code></strong>
+          <span class="metric-sub">{{ field.range }}</span>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="split-grid">
+    <div class="card stack">
+      <p class="eyebrow">Next {{ result.next_runs | length }} runs (UTC)</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Day</th>
+              <th>Timestamp</th>
+              <th>Delta</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for run in result.next_runs %}
+              <tr>
+                <td>{{ loop.index }}</td>
+                <td>{{ run.weekday }}</td>
+                <td><code>{{ run.iso }}</code></td>
+                <td>{{ run.relative }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card stack">
+      <div class="section-head">
+        <p class="eyebrow">systemd timer unit</p>
+        <button type="button" class="btn-secondary" data-copy-target="systemd-timer-snippet">Copy unit</button>
+      </div>
+      <p class="metric-sub"><code>OnCalendar={{ result.systemd_oncalendar }}</code></p>
+      <pre id="systemd-timer-snippet">{{ result.systemd_unit }}</pre>
+    </div>
+  </div>
+{% endif %}

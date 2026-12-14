@@ -1,20 +1,27 @@
-# Shaoyan Ji Lab
+# Shaoyan Ji Workbench
 
-Thin Flask/Jinja rebuild for PythonAnywhere.
+Thin Flask/Jinja interactive engineering workbench for PythonAnywhere.
 
-This project now treats the repo as a small personal publishing system instead of an open-ended experiment hub:
+The public site provides deterministic, stateless engineering utilities that run out of the box without requiring MySQL to be populated, while keeping optional CMS publishing and the private resume-tailoring engine behind `/admin`:
 
-- public site for notes, experiments, and about pages
-- private admin area for content, prompt logs, and deploy actions
-- one MySQL access layer via `mysql.connector`
-- SQL migrations stored in-repo
-- markdown as the primary authored content format
+- public engineering workbench (`/`, `/tools`, `/tools/<slug>`) with five built-in utilities:
+  - **Kelly Criterion & EV Sizer** (`/tools/kelly-criterion`)
+  - **CIDR & Subnet Planner** (`/tools/cidr-planner`)
+  - **Cron & Systemd Timer Inspector** (`/tools/cron-inspector`)
+  - **Deterministic JD / Resume Matcher** (`/tools/jd-matcher`)
+  - **Encoding, Hash & JWT Inspector** (`/tools/token-codec`)
+- optional database-backed notes and experiments (`/notes`, `/experiments`, `/about`) with fail-soft fallback when MySQL is unconfigured
+- private admin area for content, prompt logs, resume variants/PDF builds, and deploy actions (`/admin`, `/admin/resume`)
+- one MySQL access layer via `mysql.connector` and in-repo SQL migrations
 
 ## Product shape
 
 Public routes:
 
 - `/`
+- `/tools`
+- `/tools/<slug>`
+- `/tools/<slug>/run`
 - `/notes`
 - `/notes/<slug>`
 - `/experiments`
@@ -28,6 +35,7 @@ Private admin routes:
 - `/admin/content`
 - `/admin/prompts`
 - `/admin/deploy`
+- `/admin/resume`
 
 Utility API routes:
 

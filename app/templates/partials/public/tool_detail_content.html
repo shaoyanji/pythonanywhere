@@ -1,0 +1,161 @@
+<section class="panel stack">
+  <div class="meta-row">
+    <p class="eyebrow">{{ tool.category }} / Workbench Tool</p>
+    <a
+      href="{{ url_for('workbench.tools_index') }}"
+      url="{{ url_for('workbench.tools_index') }}"
+      fn="onclick"
+    >
+      &larr; All tools
+    </a>
+  </div>
+  <h1>{{ tool.name }}</h1>
+  <p class="lede">{{ tool.description }}</p>
+
+  {% if tool.slug == 'kelly-criterion' %}
+    <form
+      class="tool-form"
+      action="{{ url_for('workbench.tool_detail', slug=tool.slug) }}"
+      method="get"
+      url="{{ url_for('workbench.tool_run', slug=tool.slug) }}"
+      fn="oninput"
+    >
+      <div class="form-grid form-grid--4">
+        <label>
+          <span>Win probability (%)</span>
+          <input type="number" step="0.5" min="0" max="100" name="probability" value="{{ values.probability }}">
+        </label>
+        <label>
+          <span>Reward (win payout)</span>
+          <input type="number" step="0.5" min="0" name="reward" value="{{ values.reward }}">
+        </label>
+        <label>
+          <span>Risk (loss amount)</span>
+          <input type="number" step="0.5" min="0" name="risk" value="{{ values.risk }}">
+        </label>
+        <label>
+          <span>Bankroll ($)</span>
+          <input type="number" step="100" min="0" name="bankroll" value="{{ values.bankroll }}">
+        </label>
+      </div>
+      <div class="form-actions">
+        <button type="submit">Calculate</button>
+      </div>
+    </form>
+
+  {% elif tool.slug == 'cidr-planner' %}
+    <form
+      class="tool-form"
+      action="{{ url_for('workbench.tool_detail', slug=tool.slug) }}"
+      method="get"
+      url="{{ url_for('workbench.tool_run', slug=tool.slug) }}"
+      fn="onsubmit"
+    >
+      <div class="form-grid form-grid--3">
+        <label>
+          <span>CIDR block (IPv4 or IPv6)</span>
+          <input type="text" name="cidr" value="{{ values.cidr }}" placeholder="10.42.0.0/22">
+        </label>
+        <label>
+          <span>Split into prefix (optional)</span>
+          <input type="text" name="split_prefix" value="{{ values.split_prefix }}" placeholder="24">
+        </label>
+        <label>
+          <span>Check IP or subnet containment (optional)</span>
+          <input type="text" name="check_ip" value="{{ values.check_ip }}" placeholder="10.42.2.15">
+        </label>
+      </div>
+      <div class="form-actions">
+        <button type="submit">Inspect CIDR</button>
+        <button type="button" class="btn-secondary" data-preset='{"cidr":"192.168.10.0/24","split_prefix":"26","check_ip":"192.168.10.77"}'>IPv4 /24 &rarr; /26</button>
+        <button type="button" class="btn-secondary" data-preset='{"cidr":"2001:db8:42::/48","split_prefix":"52","check_ip":"2001:db8:42:1::10"}'>IPv6 /48</button>
+      </div>
+    </form>
+
+  {% elif tool.slug == 'cron-inspector' %}
+    <form
+      class="tool-form"
+      action="{{ url_for('workbench.tool_detail', slug=tool.slug) }}"
+      method="get"
+      url="{{ url_for('workbench.tool_run', slug=tool.slug) }}"
+      fn="onsubmit"
+    >
+      <div class="form-grid form-grid--2">
+        <label>
+          <span>Cron expression (5 fields or @macro)</span>
+          <input type="text" name="expression" value="{{ values.expression }}" placeholder="*/15 9-17 * * 1-5">
+        </label>
+        <label>
+          <span>Upcoming runs to show (1–20)</span>
+          <input type="number" min="1" max="20" name="count" value="{{ values.count }}">
+        </label>
+      </div>
+      <div class="form-actions">
+        <button type="submit">Inspect schedule</button>
+        <button type="button" class="btn-secondary" data-preset='{"expression":"*/15 9-17 * * 1-5","count":"8"}'>Workdays /15m</button>
+        <button type="button" class="btn-secondary" data-preset='{"expression":"0 3 * * 0","count":"6"}'>Sunday 03:00</button>
+        <button type="button" class="btn-secondary" data-preset='{"expression":"@daily","count":"7"}'>@daily</button>
+      </div>
+    </form>
+
+  {% elif tool.slug == 'jd-matcher' %}
+    <form
+      class="tool-form"
+      action="{{ url_for('workbench.tool_detail', slug=tool.slug) }}"
+      method="post"
+      url="{{ url_for('workbench.tool_run', slug=tool.slug) }}"
+      fn="onsubmit"
+    >
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="form-grid form-grid--2">
+        <label>
+          <span>Job description</span>
+          <textarea name="jd" rows="8" placeholder="Paste job requirements...">{{ values.jd }}</textarea>
+        </label>
+        <label>
+          <span>Resume bullets or skills (one per line)</span>
+          <textarea name="resume_text" rows="8" placeholder="Paste resume lines...">{{ values.resume_text }}</textarea>
+        </label>
+      </div>
+      <div class="form-actions">
+        <button type="submit">Run deterministic match</button>
+      </div>
+    </form>
+
+  {% elif tool.slug == 'token-codec' %}
+    <form
+      class="tool-form"
+      action="{{ url_for('workbench.tool_detail', slug=tool.slug) }}"
+      method="post"
+      url="{{ url_for('workbench.tool_run', slug=tool.slug) }}"
+      fn="onsubmit"
+    >
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="form-grid form-grid--2">
+        <label>
+          <span>Operation</span>
+          <select name="mode">
+            {% for mode_key, mode_label in codec_modes %}
+              <option value="{{ mode_key }}" {% if values.mode == mode_key %}selected{% endif %}>{{ mode_label }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>
+          <span>HMAC secret key (optional, used in Hash mode)</span>
+          <input type="text" name="hmac_key" value="{{ values.hmac_key }}" placeholder="Leave blank for plain hashes">
+        </label>
+      </div>
+      <label>
+        <span>Input payload / token</span>
+        <textarea name="payload" rows="4" placeholder="Paste JWT, text, Base64, URL, or hex...">{{ values.payload }}</textarea>
+      </label>
+      <div class="form-actions">
+        <button type="submit">Run</button>
+      </div>
+    </form>
+  {% endif %}
+</section>
+
+<section class="stack" id="tool-result">
+  {% include "partials/tools/" ~ tool.slug.replace('-', '_') ~ "_result.html" %}
+</section>

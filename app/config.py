@@ -82,11 +82,11 @@ class Config:
     def reload(cls):
         """Reload config from environment (call after load_dotenv())."""
         cls.SECRET_KEY = _strip_quotes(os.getenv("SECRET_KEY", "dev-secret-key-change-me"))
-        cls.APP_NAME = _strip_quotes(os.getenv("APP_NAME", "Shaoyan Ji Lab"))
+        cls.APP_NAME = _strip_quotes(os.getenv("APP_NAME", "Shaoyan Ji Workbench"))
         cls.APP_TAGLINE = _strip_quotes(
             os.getenv(
                 "APP_TAGLINE",
-                "Personal notes, experiments, and operational tools in one restrained Flask site.",
+                "Interactive engineering utilities for networking, scheduling, sizing, auth tokens, and JD matching.",
             )
         )
         cls.MYSQL_USER = _strip_quotes(os.getenv("MYSQL_USER"))

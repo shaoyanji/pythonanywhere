@@ -16,23 +16,27 @@
     });
   }
 
-  function requestUrlFor(element) {
+  function buildRequest(element) {
     const configured = element.getAttribute("url");
     if (!configured) {
       return null;
     }
 
+    const url = new URL(configured, window.location.origin);
     if (element.tagName === "FORM") {
-      const url = new URL(configured, window.location.origin);
+      const method = (element.getAttribute("method") || "get").toUpperCase();
       const formData = new FormData(element);
+      if (method === "POST") {
+        return { url: url.toString(), method: "POST", body: formData };
+      }
       const params = new URLSearchParams(formData);
       params.forEach((value, key) => {
         url.searchParams.set(key, value);
       });
-      return url.toString();
+      return { url: url.toString(), method: "GET", body: null };
     }
 
-    return new URL(configured, window.location.origin).toString();
+    return { url: url.toString(), method: "GET", body: null };
   }
 
   function updateHistory(element, requestUrl) {
@@ -49,14 +53,19 @@
     window.scrollTo({ top: 0, behavior: "auto" });
   }
 
-  async function fetchPatch(requestUrl) {
-    const response = await window.fetch(requestUrl, {
+  async function fetchPatch(request) {
+    const options = {
+      method: request.method || "GET",
       headers: {
         Accept: "application/json",
         "X-Requested-With": "json-runtime",
       },
-    });
+    };
+    if (request.body) {
+      options.body = request.body;
+    }
 
+    const response = await window.fetch(request.url, options);
     if (!response.ok) {
       throw new Error(`Request failed with ${response.status}`);
     }
@@ -71,8 +80,8 @@
     }
 
     const handler = async (event) => {
-      const requestUrl = requestUrlFor(element);
-      if (!requestUrl) {
+      const request = buildRequest(element);
+      if (!request) {
         return;
       }
 
@@ -81,9 +90,9 @@
       }
 
       try {
-        const patch = await fetchPatch(requestUrl);
+        const patch = await fetchPatch(request);
         applyPatch(patch);
-        updateHistory(element, requestUrl);
+        updateHistory(element, request.url);
         window.bindJsonActions();
       } catch (error) {
         if (element.tagName === "A" && element.href) {
@@ -107,13 +116,70 @@
     }
   }
 
+  function bindHelpers() {
+    document.querySelectorAll("[data-copy-target]").forEach((button) => {
+      if (button.dataset.copyBound === "1") {
+        return;
+      }
+      button.dataset.copyBound = "1";
+      button.addEventListener("click", async () => {
+        const targetId = button.getAttribute("data-copy-target");
+        const target = targetId ? document.getElementById(targetId) : null;
+        if (!target) {
+          return;
+        }
+        const text = target.textContent || "";
+        try {
+          await navigator.clipboard.writeText(text);
+          const original = button.textContent;
+          button.textContent = "Copied";
+          window.setTimeout(() => {
+            button.textContent = original;
+          }, 1400);
+        } catch (error) {
+          console.warn("json-actions: clipboard copy failed", error);
+        }
+      });
+    });
+
+    document.querySelectorAll("[data-preset]").forEach((button) => {
+      if (button.dataset.presetBound === "1") {
+        return;
+      }
+      button.dataset.presetBound = "1";
+      button.addEventListener("click", () => {
+        const form = button.closest("form");
+        if (!form) {
+          return;
+        }
+        try {
+          const preset = JSON.parse(button.getAttribute("data-preset") || "{}");
+          Object.entries(preset).forEach(([key, value]) => {
+            const input = form.querySelector(`[name="${key}"]`);
+            if (input) {
+              input.value = value;
+            }
+          });
+          if (typeof form.onsubmit === "function") {
+            form.onsubmit(new Event("submit", { cancelable: true }));
+          } else {
+            form.submit();
+          }
+        } catch (error) {
+          console.warn("json-actions: invalid preset", error);
+        }
+      });
+    });
+  }
+
   window.bindJsonActions = () => {
     document.querySelectorAll("[url][fn]").forEach(bindElement);
+    bindHelpers();
   };
 
   window.addEventListener("popstate", async () => {
     try {
-      const patch = await fetchPatch(window.location.href);
+      const patch = await fetchPatch({ url: window.location.href, method: "GET" });
       applyPatch(patch);
       window.bindJsonActions();
       window.scrollTo({ top: 0, behavior: "auto" });

@@ -1,44 +1,90 @@
-{% from "partials/cards.html" import experiment_card, post_card %}
+{% from "partials/cards.html" import experiment_card, post_card, tool_card %}
 
-<section class="hero panel">
-  <p class="eyebrow">Personal Lab / Knowledge Garden</p>
+<section class="hero panel stack">
+  <p class="eyebrow">Interactive Engineering Workbench</p>
   <h1>{{ hero_title }}</h1>
   <p class="lede">{{ hero_intro }}</p>
-  {% if home_page %}
-    <div class="prose">{{ home_page.body_html | safe }}</div>
+
+  <form
+    class="filter-bar"
+    action="{{ url_for('public.home') }}"
+    method="get"
+    url="{{ url_for('public.home') }}"
+    fn="onsubmit"
+  >
+    <input type="hidden" name="category" value="{{ active_category }}">
+    <input
+      type="search"
+      name="q"
+      value="{{ search_query }}"
+      placeholder="Search tools (CIDR, cron, systemd, JWT, SHA-256, Kelly, JD)..."
+      aria-label="Search workbench tools"
+    >
+    <button type="submit">Search</button>
+  </form>
+
+  <div class="filter-pills" role="navigation" aria-label="Filter by category">
+    <a
+      class="pill-link {% if active_category == 'all' %}is-active{% endif %}"
+      href="{{ url_for('public.home', category='all', q=search_query or None) }}"
+      url="{{ url_for('public.home', category='all', q=search_query or None) }}"
+      fn="onclick"
+    >
+      All ({{ workbench_tools | length }})
+    </a>
+    {% for cat in categories %}
+      <a
+        class="pill-link {% if active_category.lower() == cat.lower() %}is-active{% endif %}"
+        href="{{ url_for('public.home', category=cat, q=search_query or None) }}"
+        url="{{ url_for('public.home', category=cat, q=search_query or None) }}"
+        fn="onclick"
+      >
+        {{ cat }}
+      </a>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="panel stack">
+  <div class="section-head">
+    <h2>Workbench Tools</h2>
+    <a href="{{ url_for('workbench.tools_index') }}" url="{{ url_for('workbench.tools_index') }}" fn="onclick">Full directory</a>
+  </div>
+  {% if tools %}
+    <div class="card-grid card-grid--tools">
+      {% for tool in tools %}
+        {{ tool_card(tool) }}
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="lede">No tools matched "{{ search_query }}". <a href="{{ url_for('public.home') }}" url="{{ url_for('public.home') }}" fn="onclick">Show all tools</a>.</p>
   {% endif %}
 </section>
 
-<section class="panel stack">
-  <div class="section-head">
-    <h2>Recent Notes</h2>
-    <a href="{{ url_for('public.notes_index') }}" url="{{ url_for('public.notes_index') }}" fn="onclick">All notes</a>
-  </div>
-  <div class="card-grid">
-    {% for post in featured_posts %}
-      {{ post_card(post) }}
-    {% endfor %}
-  </div>
-</section>
-
-<section class="panel stack">
-  <div class="section-head">
-    <h2>Featured Experiments</h2>
-    <a href="{{ url_for('public.experiments_index') }}" url="{{ url_for('public.experiments_index') }}" fn="onclick">All experiments</a>
-  </div>
-  <div class="card-grid">
-    {% for experiment in featured_experiments %}
-      {{ experiment_card(experiment) }}
-    {% endfor %}
-  </div>
-</section>
-
-{% if about_page %}
+{% if featured_posts %}
   <section class="panel stack">
     <div class="section-head">
-      <h2>About the site</h2>
-      <a href="{{ url_for('public.about') }}" url="{{ url_for('public.about') }}" fn="onclick">Full page</a>
+      <h2>Recent Notes</h2>
+      <a href="{{ url_for('public.notes_index') }}" url="{{ url_for('public.notes_index') }}" fn="onclick">All notes</a>
     </div>
-    <div class="prose">{{ about_page.body_html | safe }}</div>
+    <div class="card-grid">
+      {% for post in featured_posts %}
+        {{ post_card(post) }}
+      {% endfor %}
+    </div>
+  </section>
+{% endif %}
+
+{% if featured_experiments %}
+  <section class="panel stack">
+    <div class="section-head">
+      <h2>Database Experiments</h2>
+      <a href="{{ url_for('public.experiments_index') }}" url="{{ url_for('public.experiments_index') }}" fn="onclick">All experiments</a>
+    </div>
+    <div class="card-grid">
+      {% for experiment in featured_experiments %}
+        {{ experiment_card(experiment) }}
+      {% endfor %}
+    </div>
   </section>
 {% endif %}

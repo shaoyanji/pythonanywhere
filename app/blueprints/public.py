@@ -1,18 +1,14 @@
-from flask import Blueprint, abort, current_app, jsonify, render_template, request
+from flask import Blueprint, abort, request
 
-from app.helpers.response import (
-    build_page_title,
-    build_public_patch,
-    render_public_page,
-    wants_json_patch,
-)
+from app.helpers.response import render_public_page
+from app.services import workbench
 from app.services.content import (
     fetch_experiment,
     fetch_experiments,
     fetch_navigation,
     fetch_page,
-    fetch_posts,
     fetch_post,
+    fetch_posts,
     fetch_site_settings,
 )
 
@@ -20,27 +16,61 @@ from app.services.content import (
 public_bp = Blueprint("public", __name__)
 
 
+DEFAULT_NAV_ITEMS = [
+    {"label": "Workbench", "href": "/", "kind": "public"},
+    {"label": "Tools", "href": "/tools", "kind": "public"},
+    {"label": "Notes", "href": "/notes", "kind": "public"},
+    {"label": "About", "href": "/about", "kind": "public"},
+]
+
 EMPTY_ABOUT_PAGE = {
     "slug": "about",
-    "title": "About",
-    "body_html": "<p>This site is ready for content.</p>",
+    "title": "About the Workbench",
+    "body_html": (
+        "<p><strong>Shaoyan Ji Workbench</strong> is a small, fast collection of deterministic "
+        "engineering utilities hosted on PythonAnywhere.</p>"
+        "<p>Every public tool runs in pure Python with zero third-party API calls, zero tracking, "
+        "and shareable URLs. Private resume tailoring and CMS authoring remain behind basic auth "
+        "under <code>/admin</code>.</p>"
+        "<ul>"
+        "<li><strong>Zero-DB public surface:</strong> all interactive tools work out of the box even without MySQL populated.</li>"
+        "<li><strong>Deterministic math &amp; parsing:</strong> IPv4/IPv6 CIDR math, 5-field cron &amp; systemd timers, Kelly/EV sizing, TF-IDF JD matching, and JWT/hash inspection.</li>"
+        "<li><strong>Progressive enhancement:</strong> full server-rendered HTML with lightweight JSON-DOM patching.</li>"
+        "</ul>"
+    ),
 }
+
+
+def _resolve_navigation() -> list[dict]:
+    items = fetch_navigation()
+    if not items:
+        return list(DEFAULT_NAV_ITEMS)
+    hrefs = {item.get("href") for item in items}
+    if "/tools" not in hrefs:
+        resolved = list(items)
+        insert_at = 1 if resolved and resolved[0].get("href") == "/" else 0
+        resolved.insert(insert_at, {"label": "Tools", "href": "/tools", "kind": "public"})
+        return resolved
+    return items
 
 
 @public_bp.app_context_processor
 def inject_site_data():
     settings = fetch_site_settings()
     return {
-        "nav_items": fetch_navigation(),
+        "nav_items": _resolve_navigation(),
         "site_settings": settings,
+        "workbench_tools": workbench.TOOLS,
     }
 
 
 @public_bp.route("/")
 def home():
     settings = fetch_site_settings()
+    category = (request.args.get("category") or "all").strip()
+    query = (request.args.get("q") or "").strip()
+    tools = workbench.list_tools(category=category, query=query)
     home_page = fetch_page("home")
-    about_page = fetch_page("about")
     featured_posts = fetch_posts(limit=3)
     featured_experiments = fetch_experiments(featured_only=True)
     return render_public_page(
@@ -48,13 +78,16 @@ def home():
         content_template="partials/public/home_content.html",
         page_title=None,
         home_page=home_page,
-        about_page=about_page,
+        tools=tools,
+        categories=workbench.CATEGORIES,
+        active_category=category,
+        search_query=query,
         featured_posts=featured_posts,
         featured_experiments=featured_experiments,
-        hero_title=settings.get("hero_title", "A personal lab for notes and experiments"),
+        hero_title=settings.get("hero_title", "Engineering Workbench"),
         hero_intro=settings.get(
             "hero_intro",
-            "A thin Flask site for publishing writing, collecting prototypes, and keeping internal tools out of the public surface area.",
+            "Deterministic utilities for subnet planning, cron & systemd schedules, Kelly sizing, JWT/hash inspection, and explainable JD matching.",
         ),
     )
 
@@ -89,6 +122,7 @@ def experiments_index():
         content_template="partials/public/experiments_index_content.html",
         page_title="Experiments",
         experiments=fetch_experiments(),
+        tools=workbench.TOOLS,
     )
 
 
@@ -113,4 +147,5 @@ def about():
         content_template="partials/public/about_content.html",
         page_title=page["title"],
         page=page,
+        tools=workbench.TOOLS,
     )

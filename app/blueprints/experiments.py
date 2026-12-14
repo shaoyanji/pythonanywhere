@@ -1,34 +1,18 @@
 from flask import Blueprint, jsonify, render_template, request
 
 from app.helpers.response import build_page_title, build_public_patch, wants_json_patch
+from app.services.workbench import kelly_fraction, run_kelly, validate_kelly_inputs
 
 
 experiments_bp = Blueprint("experiments_demo", __name__)
 
 
-def validate_kelly_inputs(probability: float, reward: float, risk: float) -> dict:
-    """Validate Kelly criterion inputs and return errors if any."""
-    errors = {}
-    if not 0 <= probability <= 100:
-        errors["probability"] = "Probability must be between 0 and 100"
-    if reward < 0:
-        errors["reward"] = "Reward must be non-negative"
-    if risk < 0:
-        errors["risk"] = "Risk must be non-negative"
-    return errors
-
-
-def kelly_fraction(probability: float, reward: float, risk: float) -> float:
-    if reward == 0:
-        return 0.0
-    return probability - ((100 - probability) * (risk / reward))
-
-
 @experiments_bp.route("/experiments/wasm-kelly-criterion/demo", methods=["GET", "POST"])
 def wasm_kelly_demo():
-    defaults = {"probability": 60, "reward": 50, "risk": 50}
+    defaults = {"probability": 60, "reward": 50, "risk": 50, "bankroll": 10000}
     values = defaults.copy()
     result = None
+    summary = None
     errors = {}
 
     if request.args:
@@ -37,13 +21,12 @@ def wasm_kelly_demo():
                 "probability": float(request.args.get("probability", defaults["probability"])),
                 "reward": float(request.args.get("reward", defaults["reward"])),
                 "risk": float(request.args.get("risk", defaults["risk"])),
+                "bankroll": float(request.args.get("bankroll", defaults["bankroll"])),
             }
-            errors = validate_kelly_inputs(**values)
-            if not errors:
-                result = round(
-                    kelly_fraction(values["probability"], values["reward"], values["risk"]),
-                    2,
-                )
+            summary = run_kelly(**values)
+            errors = summary["errors"]
+            if summary["ok"]:
+                result = summary["full_kelly_pct"]
         except (ValueError, TypeError):
             errors = {"invalid": "Invalid input values"}
 
@@ -54,26 +37,34 @@ def wasm_kelly_demo():
                 page_title="Kelly Demo",
                 values=values,
                 result=result,
+                summary=summary,
                 errors=errors,
             )
         )
 
-    return render_template("pages/wasm_demo.html", values=values, result=result, errors=errors)
+    return render_template(
+        "pages/wasm_demo.html",
+        values=values,
+        result=result,
+        summary=summary,
+        errors=errors,
+    )
 
 
 @experiments_bp.get("/experiments/wasm-kelly-criterion/demo/calculate")
 def wasm_kelly_calculate():
-    defaults = {"probability": 60, "reward": 50, "risk": 50}
+    defaults = {"probability": 60, "reward": 50, "risk": 50, "bankroll": 10000}
     try:
         values = {
             "probability": float(request.args.get("probability", defaults["probability"])),
             "reward": float(request.args.get("reward", defaults["reward"])),
             "risk": float(request.args.get("risk", defaults["risk"])),
+            "bankroll": float(request.args.get("bankroll", defaults["bankroll"])),
         }
-        errors = validate_kelly_inputs(**values)
-        if errors:
-            return jsonify({"error": errors}), 400
-        result = round(kelly_fraction(values["probability"], values["reward"], values["risk"]), 2)
+        summary = run_kelly(**values)
+        if not summary["ok"]:
+            return jsonify({"error": summary["errors"]}), 400
+        result = summary["full_kelly_pct"]
     except (ValueError, TypeError):
         return jsonify({"error": "Invalid input values"}), 400
 
@@ -84,6 +75,7 @@ def wasm_kelly_calculate():
                     "partials/public/demo_result.html",
                     values=values,
                     result=result,
+                    summary=summary,
                 )
             },
             "title": {"textContent": build_page_title("Kelly Demo")},

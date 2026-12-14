@@ -1,5 +1,42 @@
-<article class="panel prose prose-long">
+<article class="panel prose prose-long stack">
   <p class="eyebrow">About</p>
   <h1>{{ page.title }}</h1>
   {{ page.body_html | safe }}
 </article>
+
+{% if tools %}
+  <section class="panel stack">
+    <div class="section-head">
+      <h2>Available Tools</h2>
+      <a href="{{ url_for('workbench.tools_index') }}" url="{{ url_for('workbench.tools_index') }}" fn="onclick">Open directory</a>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Tool</th>
+            <th>Category</th>
+            <th>Purpose</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for tool in tools %}
+            <tr>
+              <td>
+                <a
+                  href="{{ url_for('workbench.tool_detail', slug=tool.slug) }}"
+                  url="{{ url_for('workbench.tool_detail', slug=tool.slug) }}"
+                  fn="onclick"
+                >
+                  {{ tool.name }}
+                </a>
+              </td>
+              <td>{{ tool.category }}</td>
+              <td>{{ tool.tagline }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+{% endif %}

@@ -38,13 +38,12 @@ def get_cached_html(row: dict, markdown_key: str = "body_markdown") -> str:
 def _safe_query(default, fn):
     try:
         return fn()
-    except MySQLError as error:
+    except (MySQLError, ValueError) as error:
         if _is_production:
             current_app.logger.error("Database query failed: %s", error)
-            return default
         else:
-            current_app.logger.warning("Content query fallback triggered: %s", error)
-            raise
+            current_app.logger.debug("Content query fallback triggered: %s", error)
+        return default
 
 
 def fetch_navigation():

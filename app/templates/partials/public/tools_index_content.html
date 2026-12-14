@@ -1,0 +1,68 @@
+{% from "partials/cards.html" import tool_card %}
+
+<section class="panel stack">
+  <p class="eyebrow">Workbench Directory</p>
+  <h1>Interactive engineering tools</h1>
+  <p class="lede">Every tool runs deterministically in Python, works with or without JavaScript, and keeps inputs shareable.</p>
+
+  <form
+    class="filter-bar"
+    action="{{ url_for('workbench.tools_index') }}"
+    method="get"
+    url="{{ url_for('workbench.tools_index') }}"
+    fn="onsubmit"
+  >
+    <input type="hidden" name="category" value="{{ active_category }}">
+    <input
+      type="search"
+      name="q"
+      value="{{ search_query }}"
+      placeholder="Filter tools (e.g. CIDR, cron, JWT, Kelly, TF-IDF)..."
+      aria-label="Filter tools"
+    >
+    <button type="submit">Filter</button>
+  </form>
+
+  <div class="filter-pills" role="navigation" aria-label="Tool categories">
+    <a
+      class="pill-link {% if active_category == 'all' %}is-active{% endif %}"
+      href="{{ url_for('workbench.tools_index', category='all', q=search_query or None) }}"
+      url="{{ url_for('workbench.tools_index', category='all', q=search_query or None) }}"
+      fn="onclick"
+    >
+      All ({{ workbench_tools | length }})
+    </a>
+    {% for cat in categories %}
+      <a
+        class="pill-link {% if active_category.lower() == cat.lower() %}is-active{% endif %}"
+        href="{{ url_for('workbench.tools_index', category=cat, q=search_query or None) }}"
+        url="{{ url_for('workbench.tools_index', category=cat, q=search_query or None) }}"
+        fn="onclick"
+      >
+        {{ cat }}
+      </a>
+    {% endfor %}
+  </div>
+</section>
+
+{% if tools %}
+  <section class="card-grid card-grid--tools">
+    {% for tool in tools %}
+      {{ tool_card(tool) }}
+    {% endfor %}
+  </section>
+{% else %}
+  <section class="panel stack">
+    <p class="eyebrow">No matches</p>
+    <p class="lede">No tools matched "{{ search_query }}" in {{ active_category }}.</p>
+    <p>
+      <a
+        href="{{ url_for('workbench.tools_index') }}"
+        url="{{ url_for('workbench.tools_index') }}"
+        fn="onclick"
+      >
+        Reset filters
+      </a>
+    </p>
+  </section>
+{% endif %}

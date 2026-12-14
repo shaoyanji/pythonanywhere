@@ -1,0 +1,107 @@
+{% if result.errors %}
+  <div class="alert alert-error">
+    <p class="eyebrow">Input error</p>
+    <ul>
+      {% for field, message in result.errors.items() %}
+        <li><strong>{{ field }}:</strong> {{ message }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+{% endif %}
+
+{% if result.normalized %}
+  <div class="metric-grid">
+    <div class="metric-card metric-card--accent">
+      <p class="eyebrow">Normalized CIDR</p>
+      <p class="metric-value metric-value--sm">{{ result.normalized }}</p>
+      <p class="metric-sub">IPv{{ result.version }} &middot; /{{ result.prefixlen }}</p>
+    </div>
+    <div class="metric-card">
+      <p class="eyebrow">Usable Hosts</p>
+      <p class="metric-value metric-value--sm">{{ "{:,}".format(result.usable_hosts) }}</p>
+      <p class="metric-sub">{{ "{:,}".format(result.num_addresses) }} total addresses</p>
+    </div>
+    <div class="metric-card">
+      <p class="eyebrow">First Host</p>
+      <p class="metric-value metric-value--mono">{{ result.first_host }}</p>
+      <p class="metric-sub">Network: {{ result.network_address }}</p>
+    </div>
+    <div class="metric-card">
+      <p class="eyebrow">Last Host</p>
+      <p class="metric-value metric-value--mono">{{ result.last_host }}</p>
+      <p class="metric-sub">
+        {% if result.broadcast_address %}Broadcast: {{ result.broadcast_address }}{% else %}IPv6 (no broadcast){% endif %}
+      </p>
+    </div>
+  </div>
+
+  <div class="card stack">
+    <div class="section-head">
+      <p class="eyebrow">Masks &amp; classification</p>
+      <div class="chip-row">
+        {% for flag, active in result.flags.items() %}
+          {% if active %}
+            <span class="pill pill--ok">{{ flag | replace('_', ' ') }}</span>
+          {% endif %}
+        {% endfor %}
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <tbody>
+          <tr>
+            <th>Netmask</th>
+            <td><code>{{ result.netmask }}</code></td>
+            <th>Wildcard / Hostmask</th>
+            <td><code>{{ result.hostmask }}</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    {% if result.check_result %}
+      <div class="callout {% if result.check_result.contained %}callout--ok{% else %}callout--warn{% endif %}">
+        <strong>Containment check:</strong>
+        <code>{{ result.check_result.normalized }}</code>
+        is
+        <strong>{% if result.check_result.contained %}inside{% else %}outside{% endif %}</strong>
+        <code>{{ result.normalized }}</code>.
+      </div>
+    {% endif %}
+  </div>
+
+  {% if result.subnets %}
+    <div class="card stack">
+      <div class="section-head">
+        <p class="eyebrow">Subnet split ({{ "{:,}".format(result.total_subnets) }} total)</p>
+        {% if result.subnets_truncated %}
+          <span class="pill pill--warn">Showing first {{ result.subnets | length }}</span>
+        {% endif %}
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Subnet CIDR</th>
+              <th>Network</th>
+              <th>Broadcast</th>
+              <th>Addresses</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for sub in result.subnets %}
+              <tr>
+                <td>{{ loop.index }}</td>
+                <td><code>{{ sub.cidr }}</code></td>
+                <td><code>{{ sub.network }}</code></td>
+                <td><code>{{ sub.broadcast }}</code></td>
+                <td>{{ "{:,}".format(sub.addresses) }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  {% endif %}
+{% endif %}
