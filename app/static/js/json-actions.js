@@ -39,18 +39,35 @@
     return { url: url.toString(), method: "GET", body: null };
   }
 
-  function updateHistory(element, requestUrl) {
-    if (element.tagName !== "A") {
+  function updateHistory(element, request, event) {
+    if (element.tagName === "A") {
+      const nextUrl = element.getAttribute("href") || request.url;
+      if (!nextUrl) {
+        return;
+      }
+      window.history.pushState({ url: nextUrl }, "", nextUrl);
+      window.scrollTo({ top: 0, behavior: "auto" });
       return;
     }
 
-    const nextUrl = element.getAttribute("href") || requestUrl;
-    if (!nextUrl) {
-      return;
+    if (element.tagName === "FORM" && request.method === "GET") {
+      const action = element.getAttribute("action") || window.location.pathname;
+      const shareUrl = new URL(action, window.location.origin);
+      const formData = new FormData(element);
+      const params = new URLSearchParams(formData);
+      params.forEach((value, key) => {
+        if (value !== "") {
+          shareUrl.searchParams.set(key, value);
+        }
+      });
+      const nextUrl = shareUrl.pathname + shareUrl.search;
+      const isLiveInput = event && event.type === "input";
+      if (isLiveInput) {
+        window.history.replaceState({ url: nextUrl }, "", nextUrl);
+      } else if (nextUrl !== window.location.pathname + window.location.search) {
+        window.history.pushState({ url: nextUrl }, "", nextUrl);
+      }
     }
-
-    window.history.pushState({ url: nextUrl }, "", nextUrl);
-    window.scrollTo({ top: 0, behavior: "auto" });
   }
 
   async function fetchPatch(request) {
@@ -92,7 +109,7 @@
       try {
         const patch = await fetchPatch(request);
         applyPatch(patch);
-        updateHistory(element, request.url);
+        updateHistory(element, request, event);
         window.bindJsonActions();
       } catch (error) {
         if (element.tagName === "A" && element.href) {
