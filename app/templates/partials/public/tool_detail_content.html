@@ -106,7 +106,6 @@
       url="{{ url_for('workbench.tool_run', slug=tool.slug) }}"
       fn="onsubmit"
     >
-      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <div class="form-grid form-grid--2">
         <label>
           <span>Job description</span>
@@ -130,7 +129,6 @@
       url="{{ url_for('workbench.tool_run', slug=tool.slug) }}"
       fn="onsubmit"
     >
-      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <div class="form-grid form-grid--2">
         <label>
           <span>Operation</span>

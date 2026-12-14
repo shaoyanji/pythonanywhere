@@ -54,6 +54,11 @@ def init_app(app):
         if request.method != "POST":
             return None
 
+        # Stateless public workbench tools never mutate server state and must
+        # not render the shared admin CSRF token in unauthenticated HTML.
+        if request.blueprint == "workbench":
+            return None
+
         # Auth first, then CSRF. The admin blueprints answer an unauthenticated
         # writer with 401 + the basic-auth challenge; CSRF is only meaningful to
         # a caller who has already identified itself, and a 403 before the

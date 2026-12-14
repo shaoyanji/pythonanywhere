@@ -155,10 +155,14 @@ class WorkbenchRouteTests(unittest.TestCase):
         self.assertEqual(kelly_run.status_code, 200)
         self.assertIn("40.0%", kelly_run.json["#tool-result"]["innerHTML"])
 
+        jd_page = self.client.get("/tools/jd-matcher")
+        self.assertNotIn(b"test-csrf", jd_page.data)
+        codec_page = self.client.get("/tools/token-codec")
+        self.assertNotIn(b"test-csrf", codec_page.data)
+
         jd_run = self.client.post(
             "/tools/jd-matcher/run",
             data={
-                "csrf_token": "test-csrf",
                 "jd": "Need Go and Kubernetes",
                 "resume_text": "Built Go services on Kubernetes",
             },
