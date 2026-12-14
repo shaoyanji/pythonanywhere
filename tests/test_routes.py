@@ -249,6 +249,13 @@ class RouteSmokeTests(unittest.TestCase):
             self.assertIn("#demo-result", calculate.json)
             self.assertIn("40.0", calculate.json["#demo-result"]["innerHTML"])
 
+            invalid = self.client.get(
+                "/experiments/wasm-kelly-criterion/demo/calculate?probability=150&reward=50&risk=25"
+            )
+            self.assertEqual(invalid.status_code, 200)
+            self.assertIn("#demo-result", invalid.json)
+            self.assertIn("between 0 and 100", invalid.json["#demo-result"]["innerHTML"])
+
     def test_admin_routes_require_authentication(self):
         for path in ("/admin/", "/admin/content", "/admin/prompts", "/admin/deploy"):
             response = self.client.get(path)

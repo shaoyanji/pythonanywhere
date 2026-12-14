@@ -54,6 +54,10 @@ def wasm_kelly_demo():
 @experiments_bp.get("/experiments/wasm-kelly-criterion/demo/calculate")
 def wasm_kelly_calculate():
     defaults = {"probability": 60, "reward": 50, "risk": 50, "bankroll": 10000}
+    values = defaults.copy()
+    result = None
+    summary = None
+    errors = {}
     try:
         values = {
             "probability": float(request.args.get("probability", defaults["probability"])),
@@ -62,11 +66,11 @@ def wasm_kelly_calculate():
             "bankroll": float(request.args.get("bankroll", defaults["bankroll"])),
         }
         summary = run_kelly(**values)
-        if not summary["ok"]:
-            return jsonify({"error": summary["errors"]}), 400
-        result = summary["full_kelly_pct"]
+        errors = summary["errors"]
+        if summary["ok"]:
+            result = summary["full_kelly_pct"]
     except (ValueError, TypeError):
-        return jsonify({"error": "Invalid input values"}), 400
+        errors = {"invalid": "Invalid input values"}
 
     return jsonify(
         {
@@ -76,6 +80,7 @@ def wasm_kelly_calculate():
                     values=values,
                     result=result,
                     summary=summary,
+                    errors=errors,
                 )
             },
             "title": {"textContent": build_page_title("Kelly Demo")},
