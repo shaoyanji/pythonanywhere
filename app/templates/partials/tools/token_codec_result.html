@@ -26,7 +26,7 @@
       </p>
       <p class="metric-sub">
         {% if result.exp %}
-          {% if result.exp.is_past %}Expired{% else %}Active{% endif %}
+          {% if result.exp.invalid %}Invalid claim ({{ result.exp.raw }}){% elif result.exp.is_past %}Expired{% else %}Active{% endif %}
         {% else %}
           No exp claim
         {% endif %}

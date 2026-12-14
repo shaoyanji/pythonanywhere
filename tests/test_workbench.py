@@ -146,6 +146,20 @@ class WorkbenchServiceTests(unittest.TestCase):
         bad_jwt = workbench.run_token_codec("jwt", "not-a-jwt")
         self.assertFalse(bad_jwt["ok"])
 
+        # Non-object JWT JSON (e.g. array / null) returns an input error, not 500
+        non_obj_jwt = "W10.bnVsbA.sig"  # [] . null . sig
+        non_obj_res = workbench.run_token_codec("jwt", non_obj_jwt)
+        self.assertFalse(non_obj_res["ok"])
+        self.assertIn("JSON objects", non_obj_res["errors"]["payload"])
+
+        # Out-of-range timestamp (epoch milliseconds) is reported cleanly without crashing
+        import base64 as _b64, json as _json
+        h = _b64.urlsafe_b64encode(_json.dumps({"alg": "HS256"}).encode()).decode().rstrip("=")
+        p = _b64.urlsafe_b64encode(_json.dumps({"exp": 1700000000000000}).encode()).decode().rstrip("=")
+        ms_res = workbench.run_token_codec("jwt", f"{h}.{p}.sig", now=fixed_now)
+        self.assertTrue(ms_res["ok"])
+        self.assertTrue(ms_res["exp"]["invalid"])
+
 
 class WorkbenchRouteTests(unittest.TestCase):
     def setUp(self):

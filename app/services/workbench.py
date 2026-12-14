@@ -815,13 +815,22 @@ def _b64url_decode(segment: str) -> bytes:
 
 
 def _format_unix_claim(value: Any, now_ts: float) -> dict[str, Any] | None:
-    if not isinstance(value, (int, float)):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
-    dt = datetime.fromtimestamp(value, tz=timezone.utc)
+    try:
+        dt = datetime.fromtimestamp(value, tz=timezone.utc)
+    except (OverflowError, OSError, ValueError):
+        return {
+            "raw": value,
+            "iso": "Out-of-range timestamp (expected Unix seconds)",
+            "is_past": False,
+            "invalid": True,
+        }
     return {
         "raw": value,
         "iso": dt.strftime("%Y-%m-%d %H:%M:%S UTC"),
         "is_past": value < now_ts,
+        "invalid": False,
     }
 
 
@@ -853,6 +862,12 @@ def run_token_codec(
             claims = json.loads(_b64url_decode(segments[1]).decode("utf-8"))
         except Exception as exc:
             return {"ok": False, "errors": {"payload": f"Could not decode JWT JSON: {exc}"}}
+
+        if not isinstance(header, dict) or not isinstance(claims, dict):
+            return {
+                "ok": False,
+                "errors": {"payload": "JWT header and payload must both be JSON objects."},
+            }
 
         now_ts = (now or datetime.now(timezone.utc)).timestamp()
         exp_info = _format_unix_claim(claims.get("exp"), now_ts)
