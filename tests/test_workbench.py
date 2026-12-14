@@ -59,8 +59,28 @@ class WorkbenchServiceTests(unittest.TestCase):
         self.assertEqual(len(res["next_runs"]), 4)
         self.assertEqual(res["next_runs"][0]["iso"], "2026-01-05 09:00 UTC")
         self.assertEqual(res["next_runs"][1]["iso"], "2026-01-05 09:15 UTC")
-        self.assertIn("Mon..Fri", res["systemd_oncalendar"])
-        self.assertIn("OnCalendar=", res["systemd_unit"])
+        self.assertEqual(res["systemd_oncalendar"], "Mon..Fri *-*-* 9..17:0/15:00 UTC")
+        self.assertIn("OnCalendar=Mon..Fri *-*-* 9..17:0/15:00 UTC", res["systemd_unit"])
+
+        # Vixie cron: stepped DOM starting with * is ANDed with DOW, not ORed
+        stepped = workbench.run_cron_inspector("0 0 */2 * 1", count=2, now=fixed_now)
+        self.assertTrue(stepped["ok"])
+        self.assertEqual(stepped["next_runs"][0]["weekday"], "Mon")
+        self.assertEqual(stepped["next_runs"][0]["iso"], "2026-01-19 00:00 UTC")
+        self.assertEqual(stepped["systemd_oncalendar"], "Mon *-*-1/2 0:0:00 UTC")
+
+        # Both DOM and DOW restricted -> two OnCalendar rules (OR semantics) + named months
+        both = workbench.run_cron_inspector("0 6 15 JAN-MAR 1", count=2, now=fixed_now)
+        self.assertTrue(both["ok"])
+        self.assertEqual(
+            both["systemd_oncalendar_rules"],
+            ["*-1..3-15 6:0:00 UTC", "Mon *-1..3-* 6:0:00 UTC"],
+        )
+
+        # 0-7 weekday covers all 7 days -> no weekday restriction in systemd
+        all_days = workbench.run_cron_inspector("0 0 * * 0-7", count=1, now=fixed_now)
+        self.assertTrue(all_days["ok"])
+        self.assertEqual(all_days["systemd_oncalendar"], "*-*-* 0:0:00 UTC")
 
         macro = workbench.run_cron_inspector("@daily", count=2, now=fixed_now)
         self.assertTrue(macro["ok"])

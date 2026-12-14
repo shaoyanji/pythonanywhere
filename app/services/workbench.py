@@ -465,28 +465,97 @@ def _parse_cron_atom(
     return val
 
 
-def _cron_to_systemd(minute: str, hour: str, dom: str, month: str, dow: str) -> str:
-    def _conv(token: str) -> str:
-        return token.replace("*/", "0/")
+def _format_systemd_numeric(
+    expr: str,
+    minimum: int,
+    maximum: int,
+    names: dict[str, int] | None = None,
+) -> str:
+    if expr.strip() == "*":
+        return "*"
+    formatted: list[str] = []
+    for part in expr.split(","):
+        token = part.strip().lower()
+        step_str = None
+        if "/" in token:
+            base, step_str = token.split("/", 1)
+        else:
+            base = token
 
-    dow_prefix = ""
-    if dow != "*":
-        parts = []
-        for chunk in dow.split(","):
-            chunk = chunk.strip().lower()
-            if "-" in chunk and "/" not in chunk:
-                a, b = chunk.split("-", 1)
-                ia = _parse_cron_atom(a, 0, 6, _DOW_NAMES, True) % 7
-                ib = _parse_cron_atom(b, 0, 6, _DOW_NAMES, True) % 7
-                parts.append(f"{_SYSTEMD_DOW[ia]}..{_SYSTEMD_DOW[ib]}")
+        if base == "*":
+            formatted.append(f"{minimum}/{step_str}" if step_str else "*")
+        elif "-" in base:
+            left_s, right_s = base.split("-", 1)
+            start = _parse_cron_atom(left_s, minimum, maximum, names, False)
+            end = _parse_cron_atom(right_s, minimum, maximum, names, False)
+            if step_str:
+                step = int(step_str)
+                formatted.extend(str(v) for v in range(start, end + 1, step))
             else:
-                vals = sorted(_parse_cron_field(chunk, 0, 6, _DOW_NAMES, True))
-                parts.extend(_SYSTEMD_DOW[v] for v in vals)
-        dow_prefix = ",".join(parts) + " "
+                formatted.append(f"{start}..{end}")
+        else:
+            start = _parse_cron_atom(base, minimum, maximum, names, False)
+            if step_str:
+                step = int(step_str)
+                formatted.extend(str(v) for v in range(start, maximum + 1, step))
+            else:
+                formatted.append(str(start))
+    return ",".join(formatted)
 
-    date_part = f"*-{_conv(month)}-{_conv(dom)}"
-    time_part = f"{_conv(hour)}:{_conv(minute)}:00"
-    return f"{dow_prefix}{date_part} {time_part}"
+
+def _format_systemd_dow(dow: str) -> str:
+    if dow.strip() == "*":
+        return ""
+    vals = sorted(_parse_cron_field(dow, 0, 6, _DOW_NAMES, is_dow=True))
+    if len(vals) == 7:
+        return ""
+    ranges: list[str] = []
+    start = prev = vals[0]
+    for val in vals[1:]:
+        if val == prev + 1:
+            prev = val
+        else:
+            ranges.append(
+                f"{_SYSTEMD_DOW[start]}..{_SYSTEMD_DOW[prev]}"
+                if prev > start
+                else _SYSTEMD_DOW[start]
+            )
+            start = prev = val
+    ranges.append(
+        f"{_SYSTEMD_DOW[start]}..{_SYSTEMD_DOW[prev]}"
+        if prev > start
+        else _SYSTEMD_DOW[start]
+    )
+    return ",".join(ranges)
+
+
+def _cron_to_systemd_rules(
+    minute: str,
+    hour: str,
+    dom: str,
+    month: str,
+    dow: str,
+) -> list[str]:
+    min_s = _format_systemd_numeric(minute, 0, 59)
+    hour_s = _format_systemd_numeric(hour, 0, 23)
+    dom_s = _format_systemd_numeric(dom, 1, 31)
+    mon_s = _format_systemd_numeric(month, 1, 12, _MONTH_NAMES)
+    dow_s = _format_systemd_dow(dow)
+
+    time_part = f"{hour_s}:{min_s}:00"
+    dom_restricted = not dom.strip().startswith("*")
+    dow_restricted = not dow.strip().startswith("*")
+
+    # Vixie cron ORs day-of-month and day-of-week when both are restricted;
+    # systemd OnCalendar ANDs them, so emit two OnCalendar rules to match cron.
+    if dom_restricted and dow_restricted and dow_s:
+        return [
+            f"*-{mon_s}-{dom_s} {time_part} UTC",
+            f"{dow_s} *-{mon_s}-* {time_part} UTC",
+        ]
+
+    prefix = f"{dow_s} " if dow_s else ""
+    return [f"{prefix}*-{mon_s}-{dom_s} {time_part} UTC"]
 
 
 def _describe_cron(minute: str, hour: str, dom: str, month: str, dow: str) -> str:
@@ -555,8 +624,8 @@ def run_cron_inspector(
     except ValueError as exc:
         return {"ok": False, "errors": {"expression": str(exc)}}
 
-    dom_restricted = dom_str != "*"
-    dow_restricted = dow_str != "*"
+    dom_restricted = not dom_str.startswith("*")
+    dow_restricted = not dow_str.startswith("*")
 
     base_now = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
     cursor = base_now.replace(second=0, microsecond=0) + timedelta(minutes=1)
@@ -612,12 +681,14 @@ def run_cron_inspector(
             "errors": {"expression": "No matching calendar date within the next 4 years."},
         }
 
-    on_calendar = _cron_to_systemd(m_str, h_str, dom_str, mon_str, dow_str)
+    on_calendar_rules = _cron_to_systemd_rules(m_str, h_str, dom_str, mon_str, dow_str)
+    on_calendar = " ; ".join(on_calendar_rules)
+    on_calendar_lines = "\n".join(f"OnCalendar={rule}" for rule in on_calendar_rules)
     systemd_unit = (
         "[Unit]\n"
         "Description=Scheduled job\n\n"
         "[Timer]\n"
-        f"OnCalendar={on_calendar}\n"
+        f"{on_calendar_lines}\n"
         "Persistent=true\n\n"
         "[Install]\n"
         "WantedBy=timers.target"
@@ -638,6 +709,7 @@ def run_cron_inspector(
         "human_summary": _describe_cron(m_str, h_str, dom_str, mon_str, dow_str),
         "next_runs": next_runs,
         "systemd_oncalendar": on_calendar,
+        "systemd_oncalendar_rules": on_calendar_rules,
         "systemd_unit": systemd_unit,
     }
 
