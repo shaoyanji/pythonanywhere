@@ -21,6 +21,9 @@ from app.services.resume import analysis as resume_analysis
 
 MAX_SUBNET_PREVIEW = 64
 MAX_CRON_SEARCH_DAYS = 366 * 4
+MAX_JD_CHARS = 12_000
+MAX_RESUME_CHARS = 12_000
+MAX_RESUME_LINES = 150
 
 SAMPLE_JD = (
     "We are hiring an Infrastructure Engineer to operate Kubernetes clusters with Helm, "
@@ -650,8 +653,12 @@ def run_jd_matcher(jd_text: str, resume_text: str) -> dict[str, Any]:
     errors: dict[str, str] = {}
     if not jd_clean:
         errors["jd"] = "Paste a job description to analyze."
+    elif len(jd_clean) > MAX_JD_CHARS:
+        errors["jd"] = f"Job description exceeds the {MAX_JD_CHARS:,}-character limit."
     if not resume_clean:
         errors["resume_text"] = "Paste resume bullets or skills to compare against."
+    elif len(resume_clean) > MAX_RESUME_CHARS:
+        errors["resume_text"] = f"Resume text exceeds the {MAX_RESUME_CHARS:,}-character limit."
     if errors:
         return {"ok": False, "errors": errors}
 
@@ -660,6 +667,13 @@ def run_jd_matcher(jd_text: str, resume_text: str) -> dict[str, Any]:
         for line in resume_clean.splitlines()
         if line.strip()
     ]
+    if len(bullets) > MAX_RESUME_LINES:
+        return {
+            "ok": False,
+            "errors": {
+                "resume_text": f"Resume text exceeds the {MAX_RESUME_LINES}-line limit."
+            },
+        }
     pseudo_resume = {
         "summary": "",
         "sections": {

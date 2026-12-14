@@ -91,6 +91,20 @@ class WorkbenchServiceTests(unittest.TestCase):
         self.assertIn("jd", empty["errors"])
         self.assertIn("resume_text", empty["errors"])
 
+        oversized = workbench.run_jd_matcher(
+            "kubernetes " * 2000,
+            "\n".join(f"line {i}" for i in range(workbench.MAX_RESUME_LINES + 5)),
+        )
+        self.assertFalse(oversized["ok"])
+        self.assertIn("jd", oversized["errors"])
+
+        too_many_lines = workbench.run_jd_matcher(
+            "Need Go",
+            "\n".join(f"line {i}" for i in range(workbench.MAX_RESUME_LINES + 5)),
+        )
+        self.assertFalse(too_many_lines["ok"])
+        self.assertIn("resume_text", too_many_lines["errors"])
+
     def test_token_codec_jwt_hash_and_encodings(self):
         fixed_now = datetime(2026, 1, 1, tzinfo=timezone.utc)
         jwt_res = workbench.run_token_codec("jwt", workbench.SAMPLE_JWT, now=fixed_now)
