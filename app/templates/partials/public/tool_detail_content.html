@@ -23,19 +23,19 @@
       <div class="form-grid form-grid--4">
         <label>
           <span>Win probability (%)</span>
-          <input type="number" step="0.5" min="0" max="100" name="probability" value="{{ values.probability }}">
+          <input type="number" step="any" min="0" max="100" name="probability" value="{{ values.probability }}">
         </label>
         <label>
           <span>Reward (win payout)</span>
-          <input type="number" step="0.5" min="0" name="reward" value="{{ values.reward }}">
+          <input type="number" step="any" min="0" name="reward" value="{{ values.reward }}">
         </label>
         <label>
           <span>Risk (loss amount)</span>
-          <input type="number" step="0.5" min="0" name="risk" value="{{ values.risk }}">
+          <input type="number" step="any" min="0" name="risk" value="{{ values.risk }}">
         </label>
         <label>
           <span>Bankroll ($)</span>
-          <input type="number" step="100" min="0" name="bankroll" value="{{ values.bankroll }}">
+          <input type="number" step="any" min="0" name="bankroll" value="{{ values.bankroll }}">
         </label>
       </div>
       <div class="form-actions">
