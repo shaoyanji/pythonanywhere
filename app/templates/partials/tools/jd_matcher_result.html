@@ -1,0 +1,91 @@
+{% if not result.ok %}
+  <div class="alert alert-error">
+    <p class="eyebrow">Input required</p>
+    <ul>
+      {% for field, message in result.errors.items() %}
+        <li><strong>{{ field }}:</strong> {{ message }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+{% else %}
+  <div class="metric-grid">
+    <div class="metric-card metric-card--accent">
+      <p class="eyebrow">Concept coverage</p>
+      <p class="metric-value">{{ result.coverage_pct }}%</p>
+      <p class="metric-sub">{{ result.matched_concepts }} of {{ result.total_concepts }} JD concepts</p>
+    </div>
+    <div class="metric-card">
+      <p class="eyebrow">Matched proposals</p>
+      <p class="metric-value">{{ result.proposals | length }}</p>
+      <p class="metric-sub">Cosine floor &ge; {{ result.threshold }}</p>
+    </div>
+    <div class="metric-card">
+      <p class="eyebrow">Uncovered gaps</p>
+      <p class="metric-value">{{ result.gaps | length }}</p>
+      <p class="metric-sub">Never invented</p>
+    </div>
+    <div class="metric-card">
+      <p class="eyebrow">Resume lines</p>
+      <p class="metric-value">{{ result.resume_lines }}</p>
+      <p class="metric-sub">Stateless in-memory run</p>
+    </div>
+  </div>
+
+  <div class="card stack">
+    <p class="eyebrow">Matched evidence</p>
+    {% if result.proposals %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Concept</th>
+              <th>JD Phrase</th>
+              <th>Score</th>
+              <th>Matched Resume Line</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in result.proposals %}
+              <tr>
+                <td><span class="pill pill--ok">{{ item.concept }}</span></td>
+                <td><code>{{ item.requirement }}</code></td>
+                <td>{{ "%.2f"|format(item.score) }}</td>
+                <td>{{ item.matched_text }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="metric-sub">No resume lines crossed the {{ result.threshold }} cosine threshold for the detected JD concepts.</p>
+    {% endif %}
+  </div>
+
+  <div class="card stack">
+    <p class="eyebrow">Detected gaps</p>
+    {% if result.gaps %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Missing Concept</th>
+              <th>JD Phrase</th>
+              <th>JD Evidence Clause</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for gap in result.gaps %}
+              <tr>
+                <td><span class="pill pill--warn">{{ gap.concept }}</span></td>
+                <td><code>{{ gap.requirement }}</code></td>
+                <td>{{ gap.evidence }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="metric-sub">Every recognized JD concept is already covered by your resume lines.</p>
+    {% endif %}
+  </div>
+{% endif %}

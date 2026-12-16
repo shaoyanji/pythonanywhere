@@ -1,0 +1,67 @@
+{% if not result.ok %}
+  <div class="alert alert-error">
+    <p class="eyebrow">Validation error</p>
+    <ul>
+      {% for field, message in result.errors.items() %}
+        <li><strong>{{ field }}:</strong> {{ message }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+{% else %}
+  <div class="metric-grid">
+    <div class="metric-card metric-card--accent">
+      <p class="eyebrow">Full Kelly</p>
+      <p class="metric-value">{{ result.full_kelly_pct }}%</p>
+      <p class="metric-sub">${{ "{:,.2f}".format(result.stakes.full) }} on ${{ "{:,.0f}".format(result.bankroll) }}</p>
+    </div>
+    <div class="metric-card">
+      <p class="eyebrow">Half Kelly</p>
+      <p class="metric-value">{{ result.half_kelly_pct }}%</p>
+      <p class="metric-sub">${{ "{:,.2f}".format(result.stakes.half) }} (lower variance)</p>
+    </div>
+    <div class="metric-card">
+      <p class="eyebrow">Quarter Kelly</p>
+      <p class="metric-value">{{ result.quarter_kelly_pct }}%</p>
+      <p class="metric-sub">${{ "{:,.2f}".format(result.stakes.quarter) }} (conservative)</p>
+    </div>
+    <div class="metric-card">
+      <p class="eyebrow">Expected Value</p>
+      <p class="metric-value">{{ "{:+.2f}".format(result.expected_value) }}</p>
+      <p class="metric-sub">
+        {% if result.ev_per_risk is not none %}
+          {{ "{:+.2f}".format(result.ev_per_risk * 100) }}% per unit risked
+        {% else %}
+          Zero risk
+        {% endif %}
+      </p>
+    </div>
+  </div>
+
+  <div class="card stack">
+    <div class="section-head">
+      <p class="eyebrow">Edge breakdown</p>
+      <span class="pill {% if result.verdict == 'positive_edge' %}pill--ok{% else %}pill--warn{% endif %}">
+        {{ result.verdict | replace('_', ' ') }}
+      </span>
+    </div>
+    <p>{{ result.guidance }}</p>
+    <div class="table-wrap">
+      <table>
+        <tbody>
+          <tr>
+            <th>Breakeven win probability</th>
+            <td>{{ result.breakeven_prob_pct }}%</td>
+            <th>Edge over breakeven</th>
+            <td>{{ "{:+.2f}".format(result.edge_pct) }} pts</td>
+          </tr>
+          <tr>
+            <th>Payoff ratio (reward / risk)</th>
+            <td>{% if result.odds_ratio is not none %}{{ result.odds_ratio }}x{% else %}&infin;{% endif %}</td>
+            <th>Clamped full stake</th>
+            <td>{{ result.clamped_full_pct }}%</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endif %}

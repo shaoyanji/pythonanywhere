@@ -1,4 +1,13 @@
-{% if result is not none %}
+{% if errors %}
+  <div class="callout callout--error">
+    <p class="eyebrow">Input error</p>
+    <ul>
+      {% for msg in errors.values() %}
+        <li>{{ msg }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+{% elif result is not none %}
   <div class="card">
     <p class="eyebrow">Result</p>
     <h2>{{ result }}</h2>

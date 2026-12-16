@@ -1,3 +1,36 @@
+{% macro tool_card(tool) -%}
+  <article class="card card-tool">
+    <div class="section-head">
+      <p class="eyebrow">{{ tool.category }}</p>
+      <span class="card-meta">/tools/{{ tool.slug }}</span>
+    </div>
+    <h3>
+      <a
+        href="{{ url_for('workbench.tool_detail', slug=tool.slug) }}"
+        url="{{ url_for('workbench.tool_detail', slug=tool.slug) }}"
+        fn="onclick"
+      >
+        {{ tool.name }}
+      </a>
+    </h3>
+    <p>{{ tool.tagline }}</p>
+    <div class="chip-row">
+      {% for chip in tool.highlights %}
+        <span class="pill">{{ chip }}</span>
+      {% endfor %}
+    </div>
+    <p class="card-action">
+      <a
+        href="{{ url_for('workbench.tool_detail', slug=tool.slug) }}"
+        url="{{ url_for('workbench.tool_detail', slug=tool.slug) }}"
+        fn="onclick"
+      >
+        Open tool &rarr;
+      </a>
+    </p>
+  </article>
+{%- endmacro %}
+
 {% macro post_card(post) -%}
   <article class="card card-post">
     <p class="eyebrow">Note</p>

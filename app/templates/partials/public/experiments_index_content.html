@@ -1,12 +1,30 @@
-{% from "partials/cards.html" import experiment_card %}
+{% from "partials/cards.html" import experiment_card, tool_card %}
 
 <section class="panel stack">
-  <p class="eyebrow">Experiments</p>
-  <h1>Curated prototypes that still behave like prototypes</h1>
-  <p class="lede">Experiments stay first-class here, with demos and detail pages that update in place instead of bouncing through hard page refreshes.</p>
+  <p class="eyebrow">Experiments &amp; Prototypes</p>
+  <h1>Interactive prototypes and utilities</h1>
+  <p class="lede">Built-in workbench tools are always available without database setup; any published MySQL experiments appear below them.</p>
 </section>
-<section class="card-grid">
-  {% for experiment in experiments %}
-    {{ experiment_card(experiment) }}
-  {% endfor %}
+
+<section class="panel stack">
+  <div class="section-head">
+    <h2>Built-in Workbench Tools</h2>
+    <a href="{{ url_for('workbench.tools_index') }}" url="{{ url_for('workbench.tools_index') }}" fn="onclick">Filter &amp; search</a>
+  </div>
+  <div class="card-grid card-grid--tools">
+    {% for tool in tools %}
+      {{ tool_card(tool) }}
+    {% endfor %}
+  </div>
 </section>
+
+{% if experiments %}
+  <section class="panel stack">
+    <h2>Published Experiments</h2>
+    <div class="card-grid">
+      {% for experiment in experiments %}
+        {{ experiment_card(experiment) }}
+      {% endfor %}
+    </div>
+  </section>
+{% endif %}
