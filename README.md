@@ -202,3 +202,24 @@ Operational expectations:
 - no rich admin editor beyond direct markdown fields and record upserts
 - no integration test against a live MySQL database in this repo
 - no richer deploy workflow beyond env-gated command execution
+
+## CI/CD
+
+`.github/workflows/ci.yml` runs on GitHub Actions:
+
+- **Pull requests and pushes to `master`**: install `requirements-dev.txt` (Python 3.10, matching PythonAnywhere) and run `pytest`.
+- **Pushes to `master` only, after tests pass**: run `scripts/deploy_pythonanywhere.py`.
+
+Run the tests locally with `pip install -r requirements-dev.txt && python -m pytest`.
+
+### How deploy works
+
+The script uses the PythonAnywhere API to find an open bash console, sends `git -C /home/jisifu/pythonanywhere pull --ff-only` to it, waits up to 60 seconds for the exit code, then calls the web app reload endpoint. It stops without reloading if the pull fails.
+
+Trade-offs: a free account has no SSH and no scheduled tasks, so a console is the only way to run git remotely without adding code to the app. The cost is that one bash console must stay open on the account (the deploy fails with a clear message if none is). The alternative, a token-protected deploy endpoint inside the app, needs no console but exposes a code-execution route on the public site, so it was not chosen. The app's existing `ENABLE_ADMIN_DEPLOY` feature is unchanged.
+
+You can run the same deploy locally: `PA_API_TOKEN=... python scripts/deploy_pythonanywhere.py`. Optional overrides: `PA_USERNAME`, `PA_DOMAIN`, `PA_PROJECT_DIR`, `PA_WAIT_SECONDS`.
+
+### Required setup
+
+Add a repository secret named `PA_API_TOKEN` (GitHub: Settings > Secrets and variables > Actions > New repository secret) containing a token from the PythonAnywhere Account page, API token tab. Keep a bash console open on PythonAnywhere.
