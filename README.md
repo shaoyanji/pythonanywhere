@@ -115,6 +115,9 @@ ADMIN_PASSWORD=choose-a-separate-password
 ENABLE_ADMIN_DEPLOY=0
 DEPLOY_RELOAD_COMMAND="pa webapp reload"
 GIT_PULL_COMMAND=
+
+# Optional: enables POST /mcp. Unset means the endpoint returns 404.
+MCP_TOKEN=
 ```
 
 Notes:
@@ -122,6 +125,73 @@ Notes:
 - `ADMIN_PASSWORD` must be separate from database credentials.
 - `ENABLE_ADMIN_DEPLOY=1` is required before `/admin/deploy` will run anything.
 - `GIT_PULL_COMMAND` is optional. If unset, deploy only runs the configured reload command.
+
+## MCP endpoint
+
+`POST /mcp` is a stateless MCP server (JSON-RPC 2.0 over Streamable HTTP, plain JSON responses, no SSE, no sessions). Batches are rejected with `-32600`. Request bodies are capped at 256 KiB (`413`).
+
+**Enable:** set `MCP_TOKEN` in the server's `.env`. Generate one with `python -c 'import secrets;print(secrets.token_urlsafe(32))'`. If it is unset or empty the endpoint returns 404 for every method. `.env.age` is intentionally not changed.
+
+**Auth:** `Authorization: Bearer <token>` or `X-Fleet-Token: <token>`. Failure returns 401 with `WWW-Authenticate: Bearer`. There is no `?token=` parameter. CSRF does not apply to `/mcp`.
+
+**Tools** (all non-destructive; there are no write tools):
+
+| Tool | Arguments | Result |
+| --- | --- | --- |
+| `list_variants` | none | variant list with build/approval status |
+| `get_variant` | `name` (variant slug or `base`) | resume JSON (base if the variant has no `resume.json`) |
+| `analyze_job` | `jd_text` (max 20000 chars), `variant?` | mappings and gaps; proposals are not saved |
+| `build_resume_pdf` | `variant` (existing variant) | PDF |
+| `build_cover_letter_pdf` | `company`, `body` (string or paragraph array), `recipient?`, `role?`, `date?`, `subject?`, `salutation?`, `sign_off?`, `address?` (array), `variant?` | PDF |
+
+`build_resume_pdf` reads the variant's `resume.json` (or the base) and writes only `variants/<name>/build/` artifacts, like the admin UI. It never changes `resume.json`; only a human-approved apply can. `build_cover_letter_pdf` stores nothing.
+
+**PDF return format:** the `tools/call` result contains a text item with a JSON summary (`filename`, `pages`, `size_bytes`, `sha256`) and a `resource` item with `uri` `resume-pdf://<filename>`, `mimeType` `application/pdf` and the base64 `blob`. PDFs above 1 MiB are rejected. There is no download URL: the server is stateless, adds no extra auth surface, and PDFs are about 10-30 KB. Tool failures return HTTP 200 with `isError: true`.
+
+```bash
+URL=https://jisifu.pythonanywhere.com/mcp
+AUTH="Authorization: Bearer $MCP_TOKEN"
+
+curl -s $URL -H "$AUTH" -H 'Content-Type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26"}}'
+
+curl -s $URL -H "$AUTH" -H 'Content-Type: application/json' \
+  -d '{"jsonrpc":"2.0","id":2,"method":"tools/list"}'
+
+curl -s $URL -H "$AUTH" -H 'Content-Type: application/json' \
+  -d '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"build_cover_letter_pdf","arguments":{"company":"Acme","body":["I would like to apply."]}}}' \
+  | jq -r '.result.content[1].resource.blob' | base64 -d > cover-letter.pdf
+```
+
+**Client registration.** Claude Desktop / Cursor style, via `mcp-remote`:
+
+```json
+{
+  "mcpServers": {
+    "resume": {
+      "command": "npx",
+      "args": ["mcp-remote", "https://jisifu.pythonanywhere.com/mcp", "--header", "Authorization: Bearer ${MCP_TOKEN}"],
+      "env": {"MCP_TOKEN": "<your token>"}
+    }
+  }
+}
+```
+
+Generic streamable-HTTP client:
+
+```json
+{
+  "mcpServers": {
+    "resume": {
+      "type": "http",
+      "url": "https://jisifu.pythonanywhere.com/mcp",
+      "headers": {"Authorization": "Bearer <your token>"}
+    }
+  }
+}
+```
+
+**Deployment notes:** the app runs a single worker, so keep calls short. pdfcpu runs with a 60 s timeout and must exist at `~/.local/bin/pdfcpu` (or `PDFCPU_BIN`). Reload the web app after changing `MCP_TOKEN`.
 
 ## Local usage
 
