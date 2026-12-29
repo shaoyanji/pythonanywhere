@@ -21,8 +21,10 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -319,6 +321,23 @@ def _run(arguments: list[str], timeout: int = 60) -> subprocess.CompletedProcess
     return result
 
 
+def _render(content: dict, work_dir: Path, out_pdf: Path) -> tuple[subprocess.CompletedProcess, str]:
+    """Run pdfcpu create, validate, optimize on ``content`` inside ``work_dir``
+    and move the optimized PDF to ``out_pdf``. Returns (validate result, binary)."""
+    json_path = work_dir / "resume.pdfcpu.json"
+    raw_pdf = work_dir / "resume.raw.pdf"
+    optimized = work_dir / "resume.optimized.pdf"
+    json_path.write_text(json.dumps(content, indent=1), encoding="utf-8")
+
+    binary = pdfcpu_binary()
+    _run([binary, "create", str(json_path), str(raw_pdf)])
+    validation = _run([binary, "validate", str(raw_pdf)])
+    _run([binary, "optimize", str(raw_pdf), str(optimized)])
+    shutil.move(str(optimized), str(out_pdf))
+    raw_pdf.unlink(missing_ok=True)
+    return validation, binary
+
+
 def build_pdf(name: str) -> dict:
     """Render, create, validate, optimize. Returns the status record it wrote."""
     resume = store.load_variant(name) or store.load_base()
@@ -326,18 +345,8 @@ def build_pdf(name: str) -> dict:
     build_dir.mkdir(parents=True, exist_ok=True)
 
     content = build_content(resume)
-    json_path = build_dir / "resume.pdfcpu.json"
-    raw_pdf = build_dir / "resume.raw.pdf"
     final_pdf = store.pdf_path(name)
-    optimized = build_dir / "resume.optimized.pdf"
-    json_path.write_text(json.dumps(content, indent=1), encoding="utf-8")
-
-    binary = pdfcpu_binary()
-    _run([binary, "create", str(json_path), str(raw_pdf)])
-    validation = _run([binary, "validate", str(raw_pdf)])
-    _run([binary, "optimize", str(raw_pdf), str(optimized)])
-    shutil.move(str(optimized), str(final_pdf))
-    raw_pdf.unlink(missing_ok=True)
+    validation, binary = _render(content, build_dir, final_pdf)
 
     pages = len(content["pages"])
     status = {
@@ -351,3 +360,155 @@ def build_pdf(name: str) -> dict:
     }
     store.write_status(name, status)
     return status
+
+
+MAX_FIELD = 200
+MAX_BODY = 8000
+MAX_ADDRESS_LINES = 6
+
+
+def _clean_field(fields: dict, key: str, required: bool = False) -> str:
+    value = fields.get(key)
+    if value is None or value == "":
+        if required:
+            raise PdfError(f"{key} is required")
+        return ""
+    if not isinstance(value, str):
+        raise PdfError(f"{key} must be a string")
+    value = " ".join(value.split())
+    if not value and required:
+        raise PdfError(f"{key} is required")
+    if len(value) > MAX_FIELD:
+        raise PdfError(f"{key} must be at most {MAX_FIELD} characters")
+    return value
+
+
+def normalize_cover_letter(fields: dict) -> dict:
+    """Validate and normalize cover letter input. Raises PdfError on bad input."""
+    if not isinstance(fields, dict):
+        raise PdfError("cover letter fields must be an object")
+
+    body = fields.get("body")
+    if isinstance(body, str):
+        paragraphs = re.split(r"\n\s*\n", body.replace("\r\n", "\n"))
+    elif isinstance(body, list):
+        if not all(isinstance(item, str) for item in body):
+            raise PdfError("body paragraphs must be strings")
+        paragraphs = body
+    elif body is None:
+        paragraphs = []
+    else:
+        raise PdfError("body must be a string or a list of strings")
+    paragraphs = [" ".join(item.split()) for item in paragraphs]
+    paragraphs = [item for item in paragraphs if item]
+    if not paragraphs:
+        raise PdfError("body is required")
+    if sum(len(item) for item in paragraphs) > MAX_BODY:
+        raise PdfError(f"body must be at most {MAX_BODY} characters")
+
+    address = fields.get("address")
+    if address is None or address == "":
+        address_lines: list[str] = []
+    elif isinstance(address, list) and all(isinstance(item, str) for item in address):
+        address_lines = [" ".join(item.split()) for item in address]
+        address_lines = [item for item in address_lines if item]
+    else:
+        raise PdfError("address must be a list of strings")
+    if len(address_lines) > MAX_ADDRESS_LINES:
+        raise PdfError(f"address must have at most {MAX_ADDRESS_LINES} lines")
+    if any(len(item) > MAX_FIELD for item in address_lines):
+        raise PdfError(f"address lines must be at most {MAX_FIELD} characters")
+
+    date = _clean_field(fields, "date")
+    if not date:
+        date = datetime.now(timezone.utc).date().isoformat()
+    try:
+        date = datetime.strptime(date, "%Y-%m-%d").strftime("%B %d, %Y").replace(" 0", " ")
+    except ValueError:
+        pass  # free text is allowed
+
+    return {
+        "company": _clean_field(fields, "company", required=True),
+        "recipient": _clean_field(fields, "recipient"),
+        "role": _clean_field(fields, "role"),
+        "date": date,
+        "subject": _clean_field(fields, "subject"),
+        "salutation": _clean_field(fields, "salutation"),
+        "sign_off": _clean_field(fields, "sign_off") or "Sincerely,",
+        "address": address_lines,
+        "body": paragraphs,
+    }
+
+
+def build_cover_letter_content(letter: dict, resume: dict) -> dict:
+    """Translate a normalized cover letter into the pdfcpu JSON content model,
+    with the same header styling as the resume."""
+    canvas = _Canvas()
+    name = str(resume.get("name", "")).strip()
+
+    canvas.text(name, MARGIN_X, SIZE_NAME, bold=True)
+    canvas.y -= SIZE_NAME * LEADING
+    title = str(resume.get("title", "")).strip()
+    if title:
+        canvas.text(title, MARGIN_X, SIZE_TITLE)
+        canvas.y -= SIZE_TITLE * LEADING
+    contact = resume.get("contact", {}) or {}
+    line = "  |  ".join(str(contact.get(key, "")).strip() for key in ("email", "site", "location") if contact.get(key))
+    if line:
+        canvas.text(line, MARGIN_X, SIZE_META)
+        canvas.y -= SIZE_META * LEADING
+    canvas.y -= 18
+
+    canvas.line(letter["date"], SIZE_BODY)
+    canvas.y -= 8
+
+    for part in (letter.get("recipient"), letter["company"], *letter.get("address", [])):
+        if part:
+            canvas.line(part, SIZE_BODY)
+    canvas.y -= 8
+
+    subject = letter.get("subject") or (f"Application: {letter['role']}" if letter.get("role") else "")
+    if subject:
+        canvas.line(subject, SIZE_BODY, bold=True)
+        canvas.y -= 4
+
+    recipient = letter.get("recipient")
+    salutation = letter.get("salutation") or (f"Dear {recipient}," if recipient else "Dear Hiring Team,")
+    canvas.line(salutation, SIZE_BODY)
+    canvas.y -= 4
+
+    for paragraph in letter["body"]:
+        canvas.line(paragraph, SIZE_BODY)
+        canvas.y -= SIZE_BODY * 0.6
+
+    canvas.ensure(SIZE_BODY * LEADING * 4)
+    canvas.y -= 4
+    canvas.line(letter["sign_off"], SIZE_BODY)
+    canvas.y -= SIZE_BODY * 1.5
+    if name:
+        canvas.line(name, SIZE_BODY, bold=True)
+
+    pages = canvas.finish()
+    return {"pages": {str(index + 1): {"content": {"text": page}} for index, page in enumerate(pages)}}
+
+
+def build_cover_letter_pdf(fields: dict, variant: str | None = None) -> dict:
+    """Render a cover letter statelessly: nothing is written under variants/."""
+    letter = normalize_cover_letter(fields)
+    resume = (store.load_variant(variant) if variant else None) or store.load_base()
+    content = build_cover_letter_content(letter, resume)
+
+    with tempfile.TemporaryDirectory(prefix="cover-letter-") as work:
+        work_dir = Path(work)
+        out_pdf = work_dir / "cover-letter.pdf"
+        _render(content, work_dir, out_pdf)
+        data = out_pdf.read_bytes()
+
+    slug = re.sub(r"[^a-z0-9]+", "-", letter["company"].lower()).strip("-") or "letter"
+    return {
+        "pdf": data,
+        "pages": len(content["pages"]),
+        "size_bytes": len(data),
+        "validate": "ok",
+        "filename": f"cover-letter-{slug}.pdf",
+    }
