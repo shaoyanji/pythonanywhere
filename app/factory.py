@@ -3,6 +3,7 @@ from flask import Flask
 from app.blueprints.admin import admin_bp
 from app.blueprints.api import api_bp
 from app.blueprints.experiments import experiments_bp
+from app.blueprints.mcp import mcp_bp
 from app.blueprints.public import public_bp
 from app.blueprints.resume import resume_bp
 from app.blueprints.workbench import workbench_bp
@@ -33,6 +34,7 @@ def create_app(config_object=None) -> Flask:
     app.register_blueprint(experiments_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(resume_bp)
+    app.register_blueprint(mcp_bp, url_prefix="/mcp")
     app.register_blueprint(api_bp, url_prefix="/api")
     app.teardown_appcontext(close_db)
 

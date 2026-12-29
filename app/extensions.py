@@ -59,6 +59,11 @@ def init_app(app):
         if request.blueprint == "workbench":
             return None
 
+        # MCP clients are not browsers: the endpoint authenticates every
+        # request with MCP_TOKEN instead of a CSRF form token.
+        if request.blueprint == "mcp":
+            return None
+
         # Auth first, then CSRF. The admin blueprints answer an unauthenticated
         # writer with 401 + the basic-auth challenge; CSRF is only meaningful to
         # a caller who has already identified itself, and a 403 before the

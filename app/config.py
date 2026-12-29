@@ -76,6 +76,8 @@ class Config:
     RESUME_BASE_PATH = BASE_DIR / "resume" / "base.json"
     RESUME_VARIANTS_DIR = BASE_DIR / "variants"
     PDFCPU_BIN = None
+    # Bearer token for POST /mcp. No default: unset disables the endpoint (404).
+    MCP_TOKEN = None
     FLASK_DEBUG = False
 
     @classmethod
@@ -101,6 +103,7 @@ class Config:
         cls.ENABLE_ADMIN_DEPLOY = os.getenv("ENABLE_ADMIN_DEPLOY", "0") == "1"
         cls.DEPLOY_RELOAD_COMMAND = os.getenv("DEPLOY_RELOAD_COMMAND", "pa webapp reload")
         cls.GIT_PULL_COMMAND = os.getenv("GIT_PULL_COMMAND")
+        cls.MCP_TOKEN = _strip_quotes(os.getenv("MCP_TOKEN")) or None
         cls.FLASK_DEBUG = os.getenv("FLASK_DEBUG", "0") == "1"
 
     @classmethod
